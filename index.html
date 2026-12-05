@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infix Converter Simulator</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#182033;--mute:#5d6780;--line:#d8dde8;--accent:#2b50d8;--hot:#ffd866;--bad:#b3261e;--ok:#176b3a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#10141f;--card:#192030;--ink:#e8ecf5;--mute:#9aa4bd;--line:#2d374d;--accent:#8aa4ff;--hot:#8a6d00;--bad:#ff8a80;--ok:#6fd695}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:32px 16px 56px}
+h1{margin:0 0 4px;font-size:1.7rem}
+p{margin:0;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 14px}
+button{cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.main,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#expr{flex:1;min-width:200px;font-family:var(--mono)}
+.chip{font-family:var(--mono);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-width:34px;text-align:center}
+.chip.now{background:var(--hot)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:36px}
+h2{font-size:.9rem;margin:14px 0 6px;color:var(--mute)}
+h2:first-child{margin-top:0}
+#stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;gap:4px;width:90px;min-height:170px;border:2px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:6px}
+.split{display:flex;gap:20px;flex-wrap:wrap}
+.split>div:last-child{flex:1;min-width:200px}
+#note{margin-top:12px;color:var(--ink);min-height:3em}
+#msg{margin-top:10px;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.85rem}
+th,td{border-bottom:1px solid var(--line);text-align:left;padding:5px 10px;white-space:nowrap}
+tr.now td{background:var(--hot)}
+</style>
+</head>
+<body>
+<main>
+<h1>Infix Converter Simulator</h1>
+<p>Validate an expression, then watch the stack turn it into postfix or prefix, one step at a time.</p>
+
+<section>
+  <form class="row" id="form">
+    <input id="expr" aria-label="Infix expression" value="{a+b}*[c-d]^e" autocomplete="off" spellcheck="false" maxlength="998">
+    <button class="main">Convert</button>
+  </form>
+  <div class="row" style="margin-top:10px" id="samples">Try:</div>
+  <div id="msg" role="status"></div>
+</section>
+
+<div id="sim">
+<section>
+  <div class="row">
+    <button id="mPost" aria-pressed="true">Postfix</button>
+    <button id="mPre" aria-pressed="false">Prefix</button>
+  </div>
+  <h2 id="dir"></h2>
+  <div class="chips" id="input"></div>
+  <div class="split">
+    <div><h2>Stack</h2><div id="stack"></div></div>
+    <div><h2 id="outLabel">Output</h2><div class="chips" id="output"></div><div id="note" aria-live="polite"></div></div>
+  </div>
+  <div class="row">
+    <button id="first">Restart</button>
+    <button id="prev">Back</button>
+    <button id="next" class="main">Next step</button>
+    <button id="play">Play</button>
+    <span id="count"></span>
+  </div>
+</section>
+<section class="scroll">
+  <table>
+    <thead><tr><th>Step</th><th>Token</th><th>Action</th><th>Stack (top at right)</th><th>Output</th></tr></thead>
+    <tbody id="trace"></tbody>
+  </table>
+</section>
+</div>
+</main>
+
+<script>
+const PREC = {'+':1,'-':1,'*':2,'/':2,'%':2,'^':3};
+const OPEN = '({[', CLOSE = ')}]';
+const $ = id => document.getElementById(id);
+
+// Same rules and messages as infix.c
+function parse(s){
+  const t = [];
+  for(let i=0;i<s.length;){
+    const c = s[i];
+    if(/[ \t\n\v\f\r]/.test(c)){ i++; continue; }
+    const word = /^[A-Za-z0-9]+/.exec(s.slice(i));
+    if(word){ t.push({v:word[0],pos:i+1}); i+=word[0].length; }
+    else if(c in PREC || OPEN.includes(c) || CLOSE.includes(c)){ t.push({v:c,pos:i+1}); i++; }
+    else return {error:`unknown character at column ${i+1}`, pos:i+1};
+  }
+  if(!t.length) return {error:'empty expression'};
+  const st = []; let need = true;
+  for(const {v,pos} of t){
+    const fail = error => ({error,pos});
+    if(OPEN.includes(v) || /^[A-Za-z0-9]/.test(v)){
+      if(!need) return fail(`missing operator before column ${pos}`);
+      if(OPEN.includes(v)) st.push({v,pos}); else need = false;
+    } else if(v in PREC){
+      if(need) return fail(`operator '${v}' at column ${pos} has no left operand`);
+      need = true;
+    } else {
+      const top = st[st.length-1];
+      if(!top) return fail(`'${v}' at column ${pos} has no opening bracket`);
+      if(top.v !== OPEN[CLOSE.indexOf(v)]) return fail(`'${v}' at column ${pos} does not match '${top.v}' at column ${top.pos}`);
+      if(need) return fail(`operand expected before '${v}' at column ${pos}`);
+      st.pop();
+    }
+  }
+  const last = t[t.length-1];
+  if(need && last.v in PREC) return {error:`operator '${last.v}' at column ${last.pos} has no right operand`,pos:last.pos};
+  if(st.length){ const o = st[st.length-1]; return {error:`'${o.v}' at column ${o.pos} is never closed`,pos:o.pos}; }
+  return {tokens:t.map(x=>x.v)};
+}
+
+function convert(tokens, reverse){
+  const stack = [], out = [], steps = [];
+  const snap = (i,action,note) => steps.push({i,action,note,stack:[...stack],out:[...out]});
+  const opens = reverse ? CLOSE : OPEN, closes = reverse ? OPEN : CLOSE;
+  snap(-1,'Start', reverse ? 'Prefix: read the tokens from right to left. Closing brackets now act as openers.' : 'Postfix: read the tokens from left to right.');
+  for(let k=0;k<tokens.length;k++){
+    const i = reverse ? tokens.length-1-k : k, v = tokens[i];
+    if(opens.includes(v)){ stack.push(v); snap(i,'Push bracket',`Push '${v}' to mark the start of a group.`); }
+    else if(closes.includes(v)){
+      while(!opens.includes(stack[stack.length-1])){ const o = stack.pop(); out.push(o); snap(i,'Pop',`'${v}' closes the group, so pop '${o}' to the output.`); }
+      const b = stack.pop(); snap(i,'Discard brackets',`'${b}' and '${v}' match. Discard both.`);
+    } else if(v in PREC){
+      while(stack.length){
+        const o = stack[stack.length-1];
+        if(!(o in PREC)) break;
+        const equalPops = reverse ? v==='^' : v!=='^';
+        if(!(PREC[o]>PREC[v] || (PREC[o]===PREC[v] && equalPops))) break;
+        out.push(stack.pop());
+        snap(i,'Pop',`'${o}' on the stack ${PREC[o]>PREC[v]?'has higher precedence than':'ties with'} '${v}', so it goes to the output first.`);
+      }
+      stack.push(v); snap(i,'Push operator',`Push '${v}'.`);
+    } else { out.push(v); snap(i,'Output operand',`Operand '${v}' goes straight to the output.`); }
+  }
+  while(stack.length){ const o = stack.pop(); out.push(o); snap(-1,'Pop remaining',`No tokens left. Pop '${o}'.`); }
+  let result = out;
+  if(reverse){
+    result = [...out].reverse();
+    steps.push({i:-1,action:'Reverse output',note:'Reverse the output to get the prefix form.',stack:[],out:result});
+  }
+  return {steps,result};
+}
+
+let tokens = [], run = null, at = 0, mode = false, timer = null;
+
+function chips(el, list, now=-1){
+  el.replaceChildren(...list.map((v,i)=>{
+    const s = document.createElement('span');
+    s.className = 'chip' + (i===now?' now':''); s.textContent = v; return s;
+  }));
+}
+function stop(){ clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+function show(){
+  const s = run.steps[at], end = at === run.steps.length-1;
+  chips($('input'), tokens, s.i);
+  chips($('stack'), s.stack);
+  chips($('output'), s.out);
+  $('outLabel').textContent = !mode ? 'Output' : s.action==='Reverse output' ? 'Output (reversed: final prefix)' : 'Output (before reversing)';
+  $('note').textContent = s.note + (end ? ` Result: ${run.result.join(' ')}` : '');
+  $('count').textContent = `Step ${at} of ${run.steps.length-1}`;
+  $('prev').disabled = $('first').disabled = at===0;
+  $('next').disabled = end;
+  [...$('trace').children].forEach((r,i)=>r.className = i===at?'now':'');
+  if(end) stop();
+}
+function load(){
+  stop(); at = 0; run = convert(tokens, mode);
+  $('mPost').setAttribute('aria-pressed', !mode);
+  $('mPre').setAttribute('aria-pressed', mode);
+  $('dir').textContent = mode ? 'Input, read right to left' : 'Input, read left to right';
+  $('trace').replaceChildren(...run.steps.map((s,n)=>{
+    const tr = document.createElement('tr');
+    for(const v of [n, s.i<0?'':tokens[s.i], s.action, s.stack.join(' '), s.out.join(' ')]){
+      const td = document.createElement('td'); td.textContent = v; tr.append(td);
+    }
+    return tr;
+  }));
+  show();
+}
+function submit(){
+  stop();
+  const text = $('expr').value, r = parse(text), msg = $('msg');
+  $('sim').hidden = !!r.error;
+  if(r.error){
+    msg.className = 'bad';
+    msg.textContent = `Invalid: ${r.error}` + (r.pos ? `\n${text.replace(/\s/g,' ')}\n${' '.repeat(r.pos-1)}^` : '');
+    return;
+  }
+  tokens = r.tokens;
+  msg.className = 'ok';
+  msg.textContent = `Valid expression\nPostfix: ${convert(tokens,false).result.join(' ')}\nPrefix : ${convert(tokens,true).result.join(' ')}`;
+  load();
+}
+$('form').onsubmit = e => { e.preventDefault(); submit(); };
+$('mPost').onclick = () => { mode = false; load(); };
+$('mPre').onclick = () => { mode = true; load(); };
+$('first').onclick = () => { stop(); at = 0; show(); };
+$('prev').onclick = () => { stop(); at--; show(); };
+$('next').onclick = () => { stop(); at++; show(); };
+$('play').onclick = () => {
+  if(timer) return stop();
+  if(at === run.steps.length-1) at = 0;
+  $('play').textContent = 'Pause'; show();
+  timer = setInterval(()=>{ at++; show(); }, 900);
+};
+for(const x of ['{a+b}*[c-d]^e','a^b^c','a-b-c','x1+42*(y%3)','(a+b]','a+*b','{[a+b}]']){
+  const b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=x;
+  b.onclick = () => { $('expr').value = x; submit(); };
+  $('samples').append(b);
+}
+submit();
+</script>
+</body>
+</html>
