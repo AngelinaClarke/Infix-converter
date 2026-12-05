@@ -1,20 +1,26 @@
 # Infix to Postfix and Prefix Converter
 
-A C program and a step-by-step web simulation that validate an infix expression and convert it.
+A C program and an animated rail-yard simulation that validate an infix expression, convert it
+to postfix and prefix step by step, and evaluate it with your values.
 
 ## Files
 - `infix.c`: the C program
-- `index.html`: the simulation (open it in any browser)
+- `index.html`: the website (shows the C code with the active line highlighted)
 
 ## Run the C program
     gcc -std=c99 -Wall -Wextra -o infix infix.c
     ./infix
 
-## Example
-    Enter infix expression: {a+b}*[c-d]
-    Valid expression
-    Postfix: a b + c d - *
-    Prefix : * + a b - c d
+## What it does
+1. Validates the expression.
+2. Prints every stack step for postfix and prefix.
+3. Asks for a value for each variable and evaluates both forms step by step.
+
+Evaluation uses 64-bit integers, so `7/2` is `3`. Division by zero, negative exponents
+and overflow are reported as errors. The program needs GCC or Clang.
+
+The website runs the same logic in JavaScript and highlights the matching C line.
+It does not compile or run the C code in the browser.
 
 ## Rules
 - Operands are alphanumeric, such as `a`, `x1`, `42`.
@@ -28,5 +34,3 @@ Postfix uses the shunting-yard algorithm. Prefix scans right to left, swaps the 
 the brackets, flips the associativity rule, and reverses the output.
 Both take O(n) time and O(n) space.
 
-## Publish with GitHub Pages
-Settings > Pages > Deploy from a branch > `main` / `(root)`.
