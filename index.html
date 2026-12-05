@@ -3,223 +3,702 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Infix Converter Simulator</title>
+<title>Shunting Yard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f8;--card:#fff;--ink:#182033;--mute:#5d6780;--line:#d8dde8;--accent:#2b50d8;--hot:#ffd866;--bad:#b3261e;--ok:#176b3a;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media(prefers-color-scheme:dark){:root{--bg:#10141f;--card:#192030;--ink:#e8ecf5;--mute:#9aa4bd;--line:#2d374d;--accent:#8aa4ff;--hot:#8a6d00;--bad:#ff8a80;--ok:#6fd695}}
+:root{--night:#101a33;--panel:#18264a;--rail:#6c7aa5;--ink:#eef2ff;--mute:#a9b5da;--amber:#ffbd3d;--teal:#4fd8c4;--lilac:#c3a6ff;--red:#ff7a73;--green:#6ee7a0;
+  --mono:'JetBrains Mono',ui-monospace,monospace;--head:'Bungee',system-ui,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:32px 16px 56px}
-h1{margin:0 0 4px;font-size:1.7rem}
-p{margin:0;color:var(--mute)}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
-input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 14px}
-button{cursor:pointer}
-button:disabled{opacity:.4;cursor:default}
-button.main,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--card)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 500px at 70% -100px,#2b3f78,transparent),var(--night);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:28px 16px 56px}
+h1{font:400 clamp(2rem,6vw,3.4rem)/1.1 var(--head);margin:0;color:var(--amber);text-shadow:0 4px 0 #7a4d00}
+h2{font:400 .95rem var(--head);margin:0 0 10px;color:var(--mute)}
+p{margin:6px 0;color:var(--mute)}
+section{background:var(--panel);border:1px solid #2e4078;border-radius:16px;padding:18px;margin-top:18px;min-width:0}
+input,button{font:600 1rem Figtree,system-ui,sans-serif;color:var(--ink);background:#0d1630;border:2px solid #34467f;border-radius:10px;padding:9px 15px}
+button{cursor:pointer}button:hover:enabled{border-color:var(--amber)}button:disabled{opacity:.4;cursor:default}
+.go,button[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#231600}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#expr{flex:1;min-width:200px;font-family:var(--mono)}
-.chip{font-family:var(--mono);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-width:34px;text-align:center}
-.chip.now{background:var(--hot)}
-.chips{display:flex;gap:6px;flex-wrap:wrap;min-height:36px}
-h2{font-size:.9rem;margin:14px 0 6px;color:var(--mute)}
-h2:first-child{margin-top:0}
-#stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;gap:4px;width:90px;min-height:170px;border:2px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:6px}
-.split{display:flex;gap:20px;flex-wrap:wrap}
-.split>div:last-child{flex:1;min-width:200px}
-#note{margin-top:12px;color:var(--ink);min-height:3em}
-#msg{margin-top:10px;font-family:var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
-.bad{color:var(--bad)}.ok{color:var(--ok)}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.85rem}
-th,td{border-bottom:1px solid var(--line);text-align:left;padding:5px 10px;white-space:nowrap}
-tr.now td{background:var(--hot)}
+#expr{flex:1;min-width:200px;font:700 1.25rem var(--mono)}
+.sample{font:.85rem var(--mono);padding:5px 10px}
+#msg{font:.9rem var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+#vars label{font:700 1rem var(--mono)}#vars input{width:100px;margin-left:6px}
+.track{margin-bottom:16px}
+.track span.label{font-size:.8rem;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.cars{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 8px;min-height:62px;padding:8px 4px 9px;
+  border-bottom:4px solid var(--rail);background:repeating-linear-gradient(90deg,#4a5686 0 6px,transparent 6px 22px) bottom/100% 7px no-repeat}
+.car{position:relative;min-width:44px;padding:7px 11px;text-align:center;font:700 1.15rem var(--mono);color:#0c1328;background:var(--teal);border-radius:9px 9px 4px 4px}
+.car::before,.car::after{content:'';box-sizing:border-box;position:absolute;bottom:-8px;width:11px;height:11px;border-radius:50%;background:var(--ink);border:3px solid #4a5686}
+.car::before{left:6px}.car::after{right:6px}
+.car.op{background:var(--amber)}.car.br{background:var(--lilac)}
+.car.now{box-shadow:0 0 0 3px var(--ink),0 0 22px var(--ink)}
+#note{min-height:3.2em;font-size:1.1rem;border-left:5px solid var(--amber);padding:4px 12px;margin:4px 0 14px}
+#note.bad{border-color:var(--red);color:var(--red)}#note.good{border-color:var(--green);color:var(--green)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:850px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{height:430px;overflow:auto;background:#0b1229;border-radius:10px;font:.8rem/1.7 var(--mono)}
+#code div{white-space:pre;padding:0 10px;min-width:max-content}
+#code div b{display:inline-block;width:34px;font-weight:400;color:#55649a;user-select:none}
+#code div.hl{background:#6b5200}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:4px 10px;border-bottom:1px solid #202e59;white-space:nowrap}
+tr.now{background:#6b5200}tbody tr{cursor:pointer}
+a{color:var(--teal)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<h1>Infix Converter Simulator</h1>
-<p>Validate an expression, then watch the stack turn it into postfix or prefix, one step at a time.</p>
+<h1>Shunting Yard</h1>
+<p>Every token is a wagon. Watch it get checked, rerouted into postfix or prefix, and calculated, beside the C line doing the work.</p>
 
 <section>
   <form class="row" id="form">
     <input id="expr" aria-label="Infix expression" value="{a+b}*[c-d]^e" autocomplete="off" spellcheck="false" maxlength="998">
-    <button class="main">Convert</button>
+    <button class="go">Dispatch</button>
   </form>
-  <div class="row" style="margin-top:10px" id="samples">Try:</div>
+  <div class="row" id="samples" style="margin-top:10px"></div>
   <div id="msg" role="status"></div>
+  <div class="row" id="vars" style="margin-top:12px"></div>
 </section>
 
-<div id="sim">
 <section>
+  <div class="row" id="stages"></div>
+  <p id="hint"></p>
+  <div class="track"><span class="label" id="l0"></span><div class="cars" id="t0"></div></div>
+  <div class="track"><span class="label" id="l1"></span><div class="cars" id="t1"></div></div>
+  <div class="track"><span class="label" id="l2"></span><div class="cars" id="t2"></div></div>
+  <div id="note" aria-live="polite"></div>
   <div class="row">
-    <button id="mPost" aria-pressed="true">Postfix</button>
-    <button id="mPre" aria-pressed="false">Prefix</button>
-  </div>
-  <h2 id="dir"></h2>
-  <div class="chips" id="input"></div>
-  <div class="split">
-    <div><h2>Stack</h2><div id="stack"></div></div>
-    <div><h2 id="outLabel">Output</h2><div class="chips" id="output"></div><div id="note" aria-live="polite"></div></div>
-  </div>
-  <div class="row">
-    <button id="first">Restart</button>
-    <button id="prev">Back</button>
-    <button id="next" class="main">Next step</button>
-    <button id="play">Play</button>
+    <button id="first">Restart</button><button id="prev">Back</button><button id="next" class="go">Next step</button><button id="play">Play</button>
+    <label>Speed <input type="range" id="speed" min="1" max="5" value="3"></label>
     <span id="count"></span>
   </div>
 </section>
-<section class="scroll">
-  <table>
-    <thead><tr><th>Step</th><th>Token</th><th>Action</th><th>Stack (top at right)</th><th>Output</th></tr></thead>
-    <tbody id="trace"></tbody>
-  </table>
-</section>
+
+<div class="grid">
+  <section><h2>C program, live line</h2><div class="box" id="code"></div><div class="row" style="margin-top:10px"><button id="dl">Download infix.c</button></div></section>
+  <section><h2>Trace table</h2><div class="box" id="tracebox"><table><thead><tr><th>#</th><th>Token</th><th>Action</th><th>Stack</th><th>Output</th></tr></thead><tbody id="trace"></tbody></table></div></section>
 </div>
 </main>
 
-<script>
-const PREC = {'+':1,'-':1,'*':2,'/':2,'%':2,'^':3};
-const OPEN = '({[', CLOSE = ')}]';
-const $ = id => document.getElementById(id);
+<script type="text/plain" id="csrc">
+/*
+ * Infix to Postfix and Prefix: validate, convert step by step, evaluate.
+ * Operands : alphanumeric (a, x1, 42)
+ * Operators: + - * / % ^   (^ is right associative, the rest left)
+ * Brackets : () {} []
+ * Values   : 64-bit integers (division drops the fraction)
+ * Build    : gcc -std=c99 -Wall -Wextra -o infix infix.c
+ */
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-// Same rules and messages as infix.c
-function parse(s){
-  const t = [];
+#define MAX 1000
+
+typedef struct {
+    char text[MAX];   /* operand, operator or bracket */
+    int  pos;         /* 1-based column in the input  */
+} Token;
+
+static Token tokens[MAX];
+
+static int isOpen(char c)     { return c == '(' || c == '{' || c == '['; }
+static int isClose(char c)    { return c == ')' || c == '}' || c == ']'; }
+static int isOperator(char c) { return c != '\0' && strchr("+-*/%^", c) != NULL; }
+static int isOperand(char c)  { return isalnum((unsigned char)c); }
+
+static char matching(char close)
+{
+    return close == ')' ? '(' : close == '}' ? '{' : '[';
+}
+
+static int precedence(char op)
+{
+    if (op == '^') return 3;
+    if (op == '*' || op == '/' || op == '%') return 2;
+    if (op == '+' || op == '-') return 1;
+    return 0;                                   /* bracket */
+}
+
+/* Split the input into tokens. Returns the count, or -1 on a bad character. */
+static int tokenize(const char *s)
+{
+    int n = 0, i = 0;
+    while (s[i]) {
+        if (isspace((unsigned char)s[i])) { i++; continue; }
+        int len = 0;
+        tokens[n].pos = i + 1;
+        if (isOperand(s[i])) {
+            while (isOperand(s[i])) tokens[n].text[len++] = s[i++];
+        } else if (isOperator(s[i]) || isOpen(s[i]) || isClose(s[i])) {
+            tokens[n].text[len++] = s[i++];
+        } else {
+            printf("Invalid: unknown character at column %d\n", i + 1);
+            return -1;
+        }
+        tokens[n++].text[len] = '\0';
+    }
+    return n;
+}
+
+/* Check bracket nesting and operand/operator order. Returns 1 if valid. */
+static int validate(int n)
+{
+    char stack[MAX];
+    int  where[MAX];
+    int  top = -1;
+    int  needOperand = 1;   /* 1: expect operand or open   0: expect operator or close */
+
+    if (n == 0) { printf("Invalid: empty expression\n"); return 0; }
+
+    for (int i = 0; i < n; i++) {
+        char c = tokens[i].text[0];
+        int  p = tokens[i].pos;
+
+        if (isOperand(c) || isOpen(c)) {
+            if (!needOperand) {
+                printf("Invalid: missing operator before column %d\n", p);
+                return 0;
+            }
+            if (isOpen(c)) { stack[++top] = c; where[top] = p; }
+            else needOperand = 0;
+        } else if (isOperator(c)) {
+            if (needOperand) {
+                printf("Invalid: operator '%c' at column %d has no left operand\n", c, p);
+                return 0;
+            }
+            needOperand = 1;
+        } else {                                  /* closing bracket */
+            if (top < 0) {
+                printf("Invalid: '%c' at column %d has no opening bracket\n", c, p);
+                return 0;
+            }
+            if (stack[top] != matching(c)) {
+                printf("Invalid: '%c' at column %d does not match '%c' at column %d\n",
+                       c, p, stack[top], where[top]);
+                return 0;
+            }
+            if (needOperand) {
+                printf("Invalid: operand expected before '%c' at column %d\n", c, p);
+                return 0;
+            }
+            top--;
+        }
+    }
+    if (needOperand && isOperator(tokens[n - 1].text[0])) {
+        printf("Invalid: operator '%c' at column %d has no right operand\n",
+               tokens[n - 1].text[0], tokens[n - 1].pos);
+        return 0;
+    }
+    if (top >= 0) {
+        printf("Invalid: '%c' at column %d is never closed\n", stack[top], where[top]);
+        return 0;
+    }
+    return 1;
+}
+
+/* Append a word to a space separated line. */
+static void add(char *line, const char *word)
+{
+    if (*line) strcat(line, " ");
+    strcat(line, word);
+}
+
+static int step;
+
+/* Print one row of the conversion trace. */
+static void show(const char *token, const char *action,
+                 const int *stack, int top, const char **out, int len)
+{
+    static char st[3 * MAX], op[3 * MAX];
+    st[0] = op[0] = '\0';
+    for (int i = 0; i <= top; i++) add(st, tokens[stack[i]].text);
+    for (int i = 0; i < len; i++)  add(op, out[i]);
+    printf("%-4d | %-6s | %-16s | %-14s | %s\n", ++step, token, action, st, op);
+}
+
+/*
+ * Shunting-yard. reverse = 0 gives postfix (scan left to right).
+ * reverse = 1 gives prefix: scan right to left, swap the bracket roles,
+ * flip the associativity rule, then reverse the output.
+ */
+static void convert(int n, int reverse, const char **result, int *count)
+{
+    const char *out[MAX];
+    int stack[MAX];                 /* indexes into tokens[] */
+    int top = -1, len = 0;
+
+    step = 0;
+    printf("\n--- %s conversion ---\n", reverse ? "Prefix" : "Postfix");
+    printf("Step | Token  | Action           | Stack          | Output\n");
+
+    for (int k = 0; k < n; k++) {
+        int i = reverse ? n - 1 - k : k;
+        const char *word = tokens[i].text;
+        char c = word[0];
+
+        if (isOperand(c)) {
+            out[len++] = word;
+            show(word, "Output operand", stack, top, out, len);
+        } else if (reverse ? isClose(c) : isOpen(c)) {
+            stack[++top] = i;
+            show(word, "Push bracket", stack, top, out, len);
+        } else if (reverse ? isOpen(c) : isClose(c)) {
+            while (precedence(tokens[stack[top]].text[0]) > 0) {
+                out[len++] = tokens[stack[top--]].text;
+                show(word, "Pop", stack, top, out, len);
+            }
+            top--;                  /* discard the matching bracket */
+            show(word, "Discard brackets", stack, top, out, len);
+        } else {
+            while (top >= 0) {
+                int t = precedence(tokens[stack[top]].text[0]);
+                int p = precedence(c);
+                int popEqual = reverse ? (c == '^') : (c != '^');
+                if (t > p || (t == p && popEqual)) {
+                    out[len++] = tokens[stack[top--]].text;
+                    show(word, "Pop", stack, top, out, len);
+                } else {
+                    break;
+                }
+            }
+            stack[++top] = i;
+            show(word, "Push operator", stack, top, out, len);
+        }
+    }
+    while (top >= 0) {
+        out[len++] = tokens[stack[top--]].text;
+        show("-", "Pop remaining", stack, top, out, len);
+    }
+
+    for (int k = 0; k < len; k++)
+        result[k] = out[reverse ? len - 1 - k : k];
+    *count = len;
+
+    printf("%s:", reverse ? "Prefix " : "Postfix");
+    for (int k = 0; k < len; k++) printf(" %s", result[k]);
+    printf("\n");
+}
+
+/* ---------------- Evaluation ---------------- */
+
+static const char *names[MAX];      /* distinct variable names */
+static long long values[MAX];
+static int nameCount;
+
+static int isNumber(const char *s)
+{
+    while (*s)
+        if (!isdigit((unsigned char)*s++)) return 0;
+    return 1;
+}
+
+static int parseValue(const char *s, long long *v)
+{
+    char *end;
+    errno = 0;
+    *v = strtoll(s, &end, 10);
+    if (end == s || errno == ERANGE) return 0;
+    while (isspace((unsigned char)*end)) end++;
+    return *end == '\0';
+}
+
+/* Ask the user for the value of every variable, once each. */
+static int readValues(int n)
+{
+    char line[MAX];
+    for (int i = 0; i < n; i++) {
+        const char *w = tokens[i].text;
+        if (!isOperand(w[0]) || isNumber(w)) continue;
+        int j = 0;
+        while (j < nameCount && strcmp(names[j], w) != 0) j++;
+        if (j < nameCount) continue;
+        for (;;) {
+            printf("Enter value of %s: ", w);
+            if (!fgets(line, sizeof line, stdin)) return 0;
+            if (parseValue(line, &values[nameCount])) break;
+            printf("\nPlease enter a whole number.\n");
+        }
+        printf("\n");
+        names[nameCount++] = w;
+    }
+    return 1;
+}
+
+/* Compute a op b. Returns an error message, or NULL on success. */
+static const char *apply(long long a, char op, long long b, long long *r)
+{
+    const char *big = "result is too large";
+    switch (op) {
+    case '+': return __builtin_add_overflow(a, b, r) ? big : NULL;
+    case '-': return __builtin_sub_overflow(a, b, r) ? big : NULL;
+    case '*': return __builtin_mul_overflow(a, b, r) ? big : NULL;
+    case '/':
+    case '%':
+        if (b == 0) return "division by zero";
+        if (a == LLONG_MIN && b == -1) return big;
+        *r = op == '/' ? a / b : a % b;
+        return NULL;
+    default:                        /* '^' by repeated squaring */
+        if (b < 0) return "negative exponent";
+        *r = 1;
+        while (b > 0) {
+            if (b % 2 && __builtin_mul_overflow(*r, a, r)) return big;
+            b /= 2;
+            if (b && __builtin_mul_overflow(a, a, &a)) return big;
+        }
+        return NULL;
+    }
+}
+
+/* Postfix is read left to right, prefix right to left. */
+static void evaluate(const char **expr, int len, int prefix)
+{
+    long long stack[MAX];
+    int top = -1;
+
+    printf("\n--- %s evaluation ---\n", prefix ? "Prefix" : "Postfix");
+    for (int k = 0; k < len; k++) {
+        const char *w = expr[prefix ? len - 1 - k : k];
+        printf("%-4d | %-6s | ", k + 1, w);
+
+        if (isOperand(w[0])) {
+            long long v = 0;
+            if (isNumber(w)) {
+                if (!parseValue(w, &v)) { printf("Error: number is too large\n"); return; }
+            } else {
+                for (int j = 0; j < nameCount; j++)
+                    if (strcmp(names[j], w) == 0) v = values[j];
+            }
+            stack[++top] = v;
+            printf("push %lld", v);
+        } else {
+            long long first = stack[top--];
+            long long second = stack[top--];
+            long long a = prefix ? first : second;      /* left operand  */
+            long long b = prefix ? second : first;      /* right operand */
+            long long r;
+            const char *error = apply(a, w[0], b, &r);
+            if (error) { printf("Error: %s\n", error); return; }
+            stack[++top] = r;
+            printf("%lld %c %lld = %lld", a, w[0], b, r);
+        }
+
+        printf(" | stack:");
+        for (int i = 0; i <= top; i++) printf(" %lld", stack[i]);
+        printf("\n");
+    }
+    printf("Value: %lld\n", stack[top]);
+}
+
+int main(void)
+{
+    char line[MAX];
+
+    printf("Enter infix expression: ");
+    if (!fgets(line, sizeof line, stdin)) return 1;
+    printf("\n");
+    if (!strchr(line, '\n') && strlen(line) == MAX - 1) {
+        printf("Invalid: expression is too long\n");
+        return 1;
+    }
+    line[strcspn(line, "\r\n")] = '\0';
+
+    int n = tokenize(line);
+    if (n < 0 || !validate(n)) return 1;
+
+    printf("Valid expression\n");
+
+    static const char *postfix[MAX], *prefix[MAX];
+    int postLen, preLen;
+    convert(n, 0, postfix, &postLen);
+    convert(n, 1, prefix, &preLen);
+
+    printf("\n");
+    if (!readValues(n)) return 1;
+    evaluate(postfix, postLen, 0);
+    evaluate(prefix, preLen, 1);
+    return 0;
+}
+</script>
+<script id="logic">
+const PREC={'+':1,'-':1,'*':2,'/':2,'%':2,'^':3}, OPEN='({[', CLOSE=')}]';
+const isWord=v=>/^[A-Za-z0-9]+$/.test(v), isNum=v=>/^[0-9]+$/.test(v);
+const MIN=-(2n**63n), MAX=2n**63n-1n;
+
+// Each step: wagons on the three tracks as [id, text], plus the C line to highlight.
+function tokenize(s){
+  const t=[];
   for(let i=0;i<s.length;){
-    const c = s[i];
-    if(/[ \t\n\v\f\r]/.test(c)){ i++; continue; }
-    const word = /^[A-Za-z0-9]+/.exec(s.slice(i));
-    if(word){ t.push({v:word[0],pos:i+1}); i+=word[0].length; }
-    else if(c in PREC || OPEN.includes(c) || CLOSE.includes(c)){ t.push({v:c,pos:i+1}); i++; }
-    else return {error:`unknown character at column ${i+1}`, pos:i+1};
+    if(/[ \t\n\v\f\r]/.test(s[i])){i++;continue}
+    const w=/^[A-Za-z0-9]+/.exec(s.slice(i)), v=w?w[0]:s[i];
+    if(!w&&!(v in PREC)&&!OPEN.includes(v)&&!CLOSE.includes(v)) return {error:`unknown character at column ${i+1}`,pos:i+1,at:'unknown character'};
+    t.push({v,pos:i+1,id:t.length}); i+=v.length;
   }
-  if(!t.length) return {error:'empty expression'};
-  const st = []; let need = true;
-  for(const {v,pos} of t){
-    const fail = error => ({error,pos});
-    if(OPEN.includes(v) || /^[A-Za-z0-9]/.test(v)){
-      if(!need) return fail(`missing operator before column ${pos}`);
-      if(OPEN.includes(v)) st.push({v,pos}); else need = false;
-    } else if(v in PREC){
-      if(need) return fail(`operator '${v}' at column ${pos} has no left operand`);
-      need = true;
-    } else {
-      const top = st[st.length-1];
-      if(!top) return fail(`'${v}' at column ${pos} has no opening bracket`);
-      if(top.v !== OPEN[CLOSE.indexOf(v)]) return fail(`'${v}' at column ${pos} does not match '${top.v}' at column ${top.pos}`);
-      if(need) return fail(`operand expected before '${v}' at column ${pos}`);
-      st.pop();
-    }
-  }
-  const last = t[t.length-1];
-  if(need && last.v in PREC) return {error:`operator '${last.v}' at column ${last.pos} has no right operand`,pos:last.pos};
-  if(st.length){ const o = st[st.length-1]; return {error:`'${o.v}' at column ${o.pos} is never closed`,pos:o.pos}; }
-  return {tokens:t.map(x=>x.v)};
+  return t.length?{tokens:t}:{error:'empty expression',at:'empty expression'};
 }
 
-function convert(tokens, reverse){
-  const stack = [], out = [], steps = [];
-  const snap = (i,action,note) => steps.push({i,action,note,stack:[...stack],out:[...out]});
-  const opens = reverse ? CLOSE : OPEN, closes = reverse ? OPEN : CLOSE;
-  snap(-1,'Start', reverse ? 'Prefix: read the tokens from right to left. Closing brackets now act as openers.' : 'Postfix: read the tokens from left to right.');
-  for(let k=0;k<tokens.length;k++){
-    const i = reverse ? tokens.length-1-k : k, v = tokens[i];
-    if(opens.includes(v)){ stack.push(v); snap(i,'Push bracket',`Push '${v}' to mark the start of a group.`); }
+function validate(t){
+  const st=[], steps=[]; let need=true, error, pos;
+  const snap=(i,action,note,at)=>steps.push({tok:i<0?'-':t[i].v,now:i<0?null:'v'+i,action,note,at,
+    tracks:[t.map(x=>['v'+x.id,x.v]),st.map(x=>['s'+x.id,x.v]),[]]});
+  const fail=(i,msg,p,at)=>{error=msg;pos=p;snap(i,'Invalid','Signal red: '+msg+'.',at);steps.at(-1).bad=true;return {steps,error,pos}};
+  snap(-1,'Start','Check brackets and operand order before converting.','int  top = -1;');
+  for(let i=0;i<t.length;i++){
+    const {v,pos:p}=t[i];
+    if(isWord(v)||OPEN.includes(v)){
+      if(!need) return fail(i,`missing operator before column ${p}`,p,'missing operator before');
+      if(OPEN.includes(v)){st.push(t[i]);snap(i,'Push bracket',`Remember '${v}' until its partner arrives.`,'stack[++top] = c; where')}
+      else{need=false;snap(i,'Operand ok',`'${v}' is an operand. An operator or closing bracket must follow.`,'else needOperand = 0;')}
+    }else if(v in PREC){
+      if(need) return fail(i,`operator '${v}' at column ${p} has no left operand`,p,'has no left operand');
+      need=true;snap(i,'Operator ok',`'${v}' has a left operand. Now it needs a right one.`,'needOperand = 1;\n        } else {');
+    }else{
+      const top=st.at(-1);
+      if(!top) return fail(i,`'${v}' at column ${p} has no opening bracket`,p,'has no opening bracket');
+      if(top.v!==OPEN[CLOSE.indexOf(v)]) return fail(i,`'${v}' at column ${p} does not match '${top.v}' at column ${top.pos}`,p,'does not match');
+      if(need) return fail(i,`operand expected before '${v}' at column ${p}`,p,'operand expected before');
+      st.pop();snap(i,'Match brackets',`'${top.v}' and '${v}' match.`,'            top--;\n        }');
+    }
+  }
+  const last=t.at(-1);
+  if(need&&last.v in PREC) return fail(t.length-1,`operator '${last.v}' at column ${last.pos} has no right operand`,last.pos,'has no right operand');
+  if(st.length){const o=st.at(-1);return fail(-1,`'${o.v}' at column ${o.pos} is never closed`,o.pos,'is never closed')}
+  snap(-1,'Valid','Signal green: the expression is valid.','return 1;\n}\n\n/* Append');
+  steps.at(-1).good=true;
+  return {steps};
+}
+
+function convert(t,reverse){
+  const stack=[], out=[], steps=[], input=reverse?[...t].reverse():[...t];
+  const car=x=>['c'+x.id,x.v];
+  const snap=(tok,action,note,at,now)=>steps.push({tok,action,note,at,now:now&&'c'+now.id,
+    tracks:[(reverse?[...input].reverse():input).map(car),stack.map(car),out.map(car)]});
+  const opens=reverse?CLOSE:OPEN, closes=reverse?OPEN:CLOSE;
+  snap('-','Start',reverse?'Prefix: wagons leave from the RIGHT end. Closing brackets act as openers.':'Postfix: wagons leave from the left end.','step = 0;');
+  while(input.length){
+    const x=input.shift(), v=x.v;
+    if(isWord(v)){out.push(x);snap(v,'Output operand',`Operand '${v}' goes straight to the output.`,'out[len++] = word;',x)}
+    else if(opens.includes(v)){stack.push(x);snap(v,'Push bracket',`'${v}' waits in the siding to mark a group.`,'show(word, "Push bracket"',x)}
     else if(closes.includes(v)){
-      while(!opens.includes(stack[stack.length-1])){ const o = stack.pop(); out.push(o); snap(i,'Pop',`'${v}' closes the group, so pop '${o}' to the output.`); }
-      const b = stack.pop(); snap(i,'Discard brackets',`'${b}' and '${v}' match. Discard both.`);
-    } else if(v in PREC){
+      while(!opens.includes(stack.at(-1).v)){const o=stack.pop();out.push(o);snap(v,'Pop',`'${v}' closes the group, so '${o.v}' leaves the siding.`,'while (precedence(tokens[stack[top]].text[0]) > 0)',o)}
+      const b=stack.pop();snap(v,'Discard brackets',`'${b.v}' and '${v}' pair up and are removed.`,'discard the matching bracket');
+    }else if(v in PREC){
       while(stack.length){
-        const o = stack[stack.length-1];
-        if(!(o in PREC)) break;
-        const equalPops = reverse ? v==='^' : v!=='^';
-        if(!(PREC[o]>PREC[v] || (PREC[o]===PREC[v] && equalPops))) break;
+        const o=stack.at(-1);
+        if(!(o.v in PREC)) break;
+        if(!(PREC[o.v]>PREC[v]||(PREC[o.v]===PREC[v]&&(reverse?v==='^':v!=='^')))) break;
         out.push(stack.pop());
-        snap(i,'Pop',`'${o}' on the stack ${PREC[o]>PREC[v]?'has higher precedence than':'ties with'} '${v}', so it goes to the output first.`);
+        snap(v,'Pop',`'${o.v}' ${PREC[o.v]>PREC[v]?'outranks':'ties with'} '${v}', so it leaves first.`,'if (t > p || (t == p && popEqual))',o);
       }
-      stack.push(v); snap(i,'Push operator',`Push '${v}'.`);
-    } else { out.push(v); snap(i,'Output operand',`Operand '${v}' goes straight to the output.`); }
-  }
-  while(stack.length){ const o = stack.pop(); out.push(o); snap(-1,'Pop remaining',`No tokens left. Pop '${o}'.`); }
-  let result = out;
-  if(reverse){
-    result = [...out].reverse();
-    steps.push({i:-1,action:'Reverse output',note:'Reverse the output to get the prefix form.',stack:[],out:result});
-  }
-  return {steps,result};
-}
-
-let tokens = [], run = null, at = 0, mode = false, timer = null;
-
-function chips(el, list, now=-1){
-  el.replaceChildren(...list.map((v,i)=>{
-    const s = document.createElement('span');
-    s.className = 'chip' + (i===now?' now':''); s.textContent = v; return s;
-  }));
-}
-function stop(){ clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
-function show(){
-  const s = run.steps[at], end = at === run.steps.length-1;
-  chips($('input'), tokens, s.i);
-  chips($('stack'), s.stack);
-  chips($('output'), s.out);
-  $('outLabel').textContent = !mode ? 'Output' : s.action==='Reverse output' ? 'Output (reversed: final prefix)' : 'Output (before reversing)';
-  $('note').textContent = s.note + (end ? ` Result: ${run.result.join(' ')}` : '');
-  $('count').textContent = `Step ${at} of ${run.steps.length-1}`;
-  $('prev').disabled = $('first').disabled = at===0;
-  $('next').disabled = end;
-  [...$('trace').children].forEach((r,i)=>r.className = i===at?'now':'');
-  if(end) stop();
-}
-function load(){
-  stop(); at = 0; run = convert(tokens, mode);
-  $('mPost').setAttribute('aria-pressed', !mode);
-  $('mPre').setAttribute('aria-pressed', mode);
-  $('dir').textContent = mode ? 'Input, read right to left' : 'Input, read left to right';
-  $('trace').replaceChildren(...run.steps.map((s,n)=>{
-    const tr = document.createElement('tr');
-    for(const v of [n, s.i<0?'':tokens[s.i], s.action, s.stack.join(' '), s.out.join(' ')]){
-      const td = document.createElement('td'); td.textContent = v; tr.append(td);
+      stack.push(x);snap(v,'Push operator',`'${v}' waits in the siding.`,'show(word, "Push operator"',x);
     }
-    return tr;
-  }));
-  show();
+  }
+  while(stack.length){const o=stack.pop();out.push(o);snap('-','Pop remaining',`No arrivals left, so '${o.v}' leaves.`,'show("-", "Pop remaining"',o)}
+  if(reverse) out.reverse();
+  const result=out.map(x=>x.v);
+  snap('-','Done',(reverse?'Reverse the departures to get prefix: ':'Postfix: ')+result.join(' '),'result[k] = out[');
+  steps.at(-1).good=true;
+  return {steps,result,items:[...out]};
 }
-function submit(){
-  stop();
-  const text = $('expr').value, r = parse(text), msg = $('msg');
-  $('sim').hidden = !!r.error;
-  if(r.error){
-    msg.className = 'bad';
-    msg.textContent = `Invalid: ${r.error}` + (r.pos ? `\n${text.replace(/\s/g,' ')}\n${' '.repeat(r.pos-1)}^` : '');
+
+function parseValue(s){
+  if(!/^\s*[+-]?[0-9]+\s*$/.test(s)) return null;
+  const v=BigInt(s.trim().replace(/^\+/,''));
+  return v<MIN||v>MAX?null:v;
+}
+function apply(a,op,b){
+  const fit=r=>r<MIN||r>MAX?{error:'result is too large'}:{r};
+  if(op==='+') return fit(a+b);
+  if(op==='-') return fit(a-b);
+  if(op==='*') return fit(a*b);
+  if(op==='/'||op==='%'){
+    if(b===0n) return {error:'division by zero'};
+    if(a===MIN&&b===-1n) return {error:'result is too large'};
+    return {r:op==='/'?a/b:a%b};
+  }
+  if(b<0n) return {error:'negative exponent'};
+  let r=1n;
+  while(b>0n){
+    if(b%2n){r*=a;if(r<MIN||r>MAX) return {error:'result is too large'}}
+    b/=2n;
+    if(b){a*=a;if(a>MAX) return {error:'result is too large'}}
+  }
+  return {r};
+}
+
+function evaluate(items,values,prefix){
+  const input=[...items], stack=[], steps=[]; let n=0, value;
+  const snap=(tok,action,note,at,now)=>steps.push({tok,action,note,at,now,
+    tracks:[input.map(x=>['e'+x.id,x.v]),stack.map(x=>[x.key,String(x.v)]),value===undefined?[]:[['result',String(value)]]]});
+  snap('-','Start',`Read the ${prefix?'prefix expression from right to left':'postfix expression from left to right'}. The siding now holds numbers.`,'int top = -1;\n\n    printf');
+  while(input.length){
+    const x=prefix?input.pop():input.shift(), w=x.v; let error;
+    if(isWord(w)){
+      const v=isNum(w)?parseValue(w):values[w];
+      if(v===null) error='number is too large';
+      else{stack.push({v,key:'n'+n++});snap(w,'Push value',`${isNum(w)?'':w+' = '}${v} is pushed.`,'printf("push %lld", v);',stack.at(-1).key)}
+    }else{
+      const first=stack.pop().v, second=stack.pop().v;
+      const a=prefix?first:second, b=prefix?second:first, res=apply(a,w,b);
+      if(res.error) error=res.error;
+      else{stack.push({v:res.r,key:'n'+n++});snap(w,'Calculate',`${a} ${w} ${b} = ${res.r}`,'printf("%lld %c %lld = %lld"',stack.at(-1).key)}
+    }
+    if(error){snap(w,'Error','Error: '+error,'if (error) { printf');steps.at(-1).bad=true;return {steps,error}}
+  }
+  value=stack.pop().v;
+  snap('-','Done',`Value: ${value}`,'printf("Value: %lld');
+  steps.at(-1).good=true;
+  return {steps,value};
+}
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const src=$('csrc').textContent.replace(/^\n/,'');
+$('code').replaceChildren(...src.split('\n').map((line,i)=>{
+  const d=document.createElement('div'), b=document.createElement('b');b.textContent=i+1;d.append(b,line);return d;
+}));
+
+const STAGES=[
+  ['check','1. Check',['Expression','Open brackets (stack)',''],'Is the expression valid?'],
+  ['post','2. Postfix',['Arrivals (infix)','Siding (stack)','Departures (output)'],'Operators wait in the siding until higher priority work has left.'],
+  ['pre','3. Prefix',['Arrivals (infix)','Siding (stack)','Departures (output)'],'Same yard, worked from the right, then reversed.'],
+  ['evalPost','4. Evaluate postfix',['Postfix','Value stack','Answer'],'An operator takes the top two numbers.'],
+  ['evalPre','5. Evaluate prefix',['Prefix','Value stack','Answer'],'Read from the right. An operator takes the top two numbers.']];
+let tokens, check, post, pre, names=[], stage='check', steps=[], at=0, timer=null, cars=new Map();
+const typed={};   // values the user has entered
+
+function values(){
+  const v={};
+  for(const n of names){const x=parseValue(typed[n]);if(x===null) return null;v[n]=x}
+  return v;
+}
+function build(){
+  if(stage==='check') return check.steps;
+  if(stage==='post') return post.steps;
+  if(stage==='pre') return pre.steps;
+  return evaluate((stage==='evalPost'?post:pre).items,values(),stage==='evalPre').steps;
+}
+function summary(){
+  const msg=$('msg');
+  if(check.error){
+    msg.style.color='var(--red)';
+    msg.textContent=`Invalid: ${check.error}`+(check.pos?`\n${$('expr').value.replace(/\s/g,' ')}\n${' '.repeat(check.pos-1)}^`:'');
     return;
   }
-  tokens = r.tokens;
-  msg.className = 'ok';
-  msg.textContent = `Valid expression\nPostfix: ${convert(tokens,false).result.join(' ')}\nPrefix : ${convert(tokens,true).result.join(' ')}`;
-  load();
+  msg.style.color='var(--green)';
+  const v=values();
+  let line='Enter a whole number for every variable to evaluate.';
+  if(v){const r=evaluate(post.items,v,false);line=r.error?`Value  : Error: ${r.error}`:`Value  : ${r.value}`}
+  msg.textContent=`Valid expression\nPostfix: ${post.result.join(' ')}\nPrefix : ${pre.result.join(' ')}\n${line}`;
 }
-$('form').onsubmit = e => { e.preventDefault(); submit(); };
-$('mPost').onclick = () => { mode = false; load(); };
-$('mPre').onclick = () => { mode = true; load(); };
-$('first').onclick = () => { stop(); at = 0; show(); };
-$('prev').onclick = () => { stop(); at--; show(); };
-$('next').onclick = () => { stop(); at++; show(); };
-$('play').onclick = () => {
+
+function draw(){
+  const s=steps[at], seen=new Set(), old=new Map();
+  for(const [k,el] of cars) if(el.isConnected) old.set(k,el.getBoundingClientRect());
+  s.tracks.forEach((list,t)=>{
+    $('t'+t).replaceChildren(...list.map(([key,text])=>{
+      let el=cars.get(key);
+      if(!el){el=document.createElement('div');cars.set(key,el)}
+      el.textContent=text;
+      el.className='car'+(text in PREC?' op':text.length===1&&(OPEN+CLOSE).includes(text)?' br':'')+(key===s.now?' now':'');
+      seen.add(key);return el;
+    }));
+  });
+  for(const key of seen){          // slide each wagon from where it was
+    const el=cars.get(key), a=old.get(key);
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches) continue;
+    if(a){const b=el.getBoundingClientRect();el.animate([{transform:`translate(${a.x-b.x}px,${a.y-b.y}px)`},{transform:'none'}],{duration:350,easing:'ease-out'})}
+    else el.animate([{opacity:0,transform:'translateX(30px)'},{opacity:1,transform:'none'}],{duration:300});
+  }
+  $('note').textContent=s.note;
+  $('note').className=s.bad?'bad':s.good?'good':'';
+  $('count').textContent=`Step ${at} of ${steps.length-1}`;
+  $('first').disabled=$('prev').disabled=at===0;
+  $('next').disabled=at===steps.length-1;
+  [...$('code').children].forEach(d=>d.classList.remove('hl'));
+  const i=src.indexOf(s.at);
+  if(i>=0){
+    const line=$('code').children[src.slice(0,i).split('\n').length-1], box=$('code');
+    line.classList.add('hl');box.scrollTop=line.offsetTop-box.firstChild.offsetTop-box.clientHeight/2;
+  }
+  [...$('trace').children].forEach((r,n)=>r.className=n===at?'now':'');
+  const row=$('trace').children[at], tb=$('tracebox');
+  tb.scrollTop=row.offsetTop-tb.clientHeight/2;
+  if(at===steps.length-1) stop();
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function go(n){at=n;draw()}
+function select(id){
+  stop();stage=id;at=0;cars=new Map();
+  const info=STAGES.find(s=>s[0]===id);
+  [...$('stages').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+  info[2].forEach((label,i)=>{$('l'+i).textContent=label;$('l'+i).parentElement.hidden=!label});
+  $('hint').textContent=info[3];
+  steps=build();
+  $('trace').replaceChildren(...steps.map((s,n)=>{
+    const tr=document.createElement('tr');
+    for(const v of [n,s.tok,s.action,s.tracks[1].map(c=>c[1]).join(' '),id==='check'?'':id.startsWith('eval')?(s.tracks[2][0]?.[1]??''):s.tracks[2].map(c=>c[1]).join(' ')]){
+      const td=document.createElement('td');td.textContent=v;tr.append(td);
+    }
+    tr.onclick=()=>{stop();go(n)};
+    return tr;
+  }));
+  draw();
+}
+function gate(){
+  for(const b of $('stages').children){
+    const id=b.dataset.id;
+    b.disabled=id!=='check'&&(!!check.error||(id.startsWith('eval')&&!values()));
+  }
+}
+function submit(){
+  const r=tokenize($('expr').value);
+  tokens=r.tokens;
+  if(r.error){
+    check={error:r.error,pos:r.pos,steps:[{tok:'-',action:'Invalid',note:'Signal red: '+r.error+'.',at:r.at,bad:true,tracks:[[],[],[]]}]};
+  }else check=validate(tokens);
+  names=[];
+  if(!check.error){
+    post=convert(tokens,false);pre=convert(tokens,true);
+    names=[...new Set(tokens.map(t=>t.v).filter(v=>isWord(v)&&!isNum(v)))];
+  }
+  $('vars').replaceChildren(...names.map((n,i)=>{
+    typed[n]??=String(i+2);
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.value=typed[n];input.inputMode='numeric';
+    input.oninput=()=>{typed[n]=input.value;summary();gate();if(stage.startsWith('eval'))select(values()?stage:'check')};
+    label.append(n+' =',input);return label;
+  }));
+  summary();gate();select('check');
+}
+
+for(const [id,label] of STAGES){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.id=id;b.onclick=()=>select(id);$('stages').append(b);
+}
+for(const x of ['{a+b}*[c-d]^e','a^b^c','x1+42*(y%3)','8/(4-2*2)','(a+b]','a+*b']){
+  const b=document.createElement('button');b.type='button';b.className='sample';b.textContent=x;b.onclick=()=>{$('expr').value=x;submit()};$('samples').append(b);
+}
+$('form').onsubmit=e=>{e.preventDefault();submit()};
+$('first').onclick=()=>{stop();go(0)};
+$('prev').onclick=()=>{stop();go(at-1)};
+$('next').onclick=()=>{stop();go(at+1)};
+$('play').onclick=()=>{
   if(timer) return stop();
-  if(at === run.steps.length-1) at = 0;
-  $('play').textContent = 'Pause'; show();
-  timer = setInterval(()=>{ at++; show(); }, 900);
+  if(at===steps.length-1) go(0);
+  $('play').textContent='Pause';
+  timer=setInterval(()=>go(at+1),[1800,1300,900,600,350][$('speed').value-1]);
 };
-for(const x of ['{a+b}*[c-d]^e','a^b^c','a-b-c','x1+42*(y%3)','(a+b]','a+*b','{[a+b}]']){
-  const b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=x;
-  b.onclick = () => { $('expr').value = x; submit(); };
-  $('samples').append(b);
-}
+$('speed').oninput=()=>{if(timer){stop();$('play').click()}};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src],{type:'text/plain'}));a.download='infix.c';a.click()};
 submit();
 </script>
 </body>
